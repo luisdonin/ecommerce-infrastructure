@@ -1,0 +1,109 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongodb:27017'}]}) }"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+
+  loja-web:
+    build: https://github.com/luisdonin/loja-web.git
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/ecommerce?replicaSet=rs0
+      LOJA_PRODUTOS_URL: http://produtos-service:8083
+      LOJA_CEP_URL: http://cep-service:8082
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      produtos-service:
+        condition: service_started
+      cep-service:
+        condition: service_started
+
+  event-manager:
+    build: https://github.com/luisdonin/event-manager.git
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/ecommerce?replicaSet=rs0
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  produtos-service:
+    build: https://github.com/luisdonin/produtos-service.git
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  cep-service:
+    build: https://github.com/luisdonin/cep-service.git
+    ports:
+      - "8082:8082"
+
+  pagamento-service:
+    build: https://github.com/luisdonin/pagamento-service.git
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  fiscal-service:
+    build: https://github.com/luisdonin/fiscal-service.git
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  entrega-service:
+    build: https://github.com/luisdonin/entrega-service.git
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  email-service:
+    build: https://github.com/luisdonin/email-service.git
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
