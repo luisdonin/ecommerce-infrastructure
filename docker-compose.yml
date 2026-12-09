@@ -23,7 +23,7 @@ services:
       start_period: 20s
 
   loja-web:
-    build: https://github.com/luisdonin/loja-web.git
+    build: ../loja-web
     ports:
       - "8080:8080"
     environment:
